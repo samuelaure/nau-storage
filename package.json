@@ -1,6 +1,6 @@
 {
-  "name": "nau-storage",
-  "version": "0.1.1",
+  "name": "@samuelaure/storage",
+  "version": "0.2.0",
   "description": "Centralized Cloudflare R2 storage client for the naŭ Platform",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

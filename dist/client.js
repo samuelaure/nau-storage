@@ -8,6 +8,9 @@ class NauStorage {
     constructor(config) {
         this.bucket = config.bucket;
         this.publicUrl = config.publicUrl;
+        this.envPrefix = config.envPrefix
+            ? config.envPrefix.replace(/^\/|\/$/g, '') + '/'
+            : '';
         this.s3 = new client_s3_1.S3Client({
             region: 'auto',
             endpoint: config.endpoint,
@@ -16,6 +19,13 @@ class NauStorage {
                 secretAccessKey: config.secretAccessKey,
             },
         });
+    }
+    // ---------------------------------------------------------------------------
+    // Internal
+    // ---------------------------------------------------------------------------
+    /** Prepends the env prefix to a logical key. */
+    pk(key) {
+        return this.envPrefix + key;
     }
     // ---------------------------------------------------------------------------
     // Write
@@ -28,7 +38,7 @@ class NauStorage {
     async upload(key, body, options) {
         await this.s3.send(new client_s3_1.PutObjectCommand({
             Bucket: this.bucket,
-            Key: key,
+            Key: this.pk(key),
             Body: body,
             ContentType: options.mimeType,
             ...(options.size !== undefined && { ContentLength: options.size }),
@@ -43,17 +53,37 @@ class NauStorage {
     async presignUpload(key, mimeType, expiresIn = 900) {
         const command = new client_s3_1.PutObjectCommand({
             Bucket: this.bucket,
-            Key: key,
+            Key: this.pk(key),
             ContentType: mimeType,
         });
         const uploadUrl = await (0, s3_request_presigner_1.getSignedUrl)(this.s3, command, { expiresIn });
-        return { uploadUrl, storageKey: key, cdnUrl: this.cdnUrl(key) };
+        return { uploadUrl, storageKey: this.pk(key), cdnUrl: this.cdnUrl(key) };
     }
     // ---------------------------------------------------------------------------
     // Delete
     // ---------------------------------------------------------------------------
+    /**
+     * Reads an object into memory. Intended for small artefacts — a voice note,
+     * a thumbnail — not for streaming media to a client.
+     */
+    async download(key) {
+        const response = await this.s3.send(new client_s3_1.GetObjectCommand({ Bucket: this.bucket, Key: this.pk(key) }));
+        if (!response.Body)
+            throw new Error(`Object has no body: ${key}`);
+        const bytes = await response.Body.transformToByteArray();
+        return Buffer.from(bytes);
+    }
+    /**
+     * Issues a time-limited GET URL. This is how private objects are served:
+     * the bucket stays closed and the link expires, rather than the object being
+     * permanently reachable by anyone who learns its path.
+     */
+    async presignDownload(key, expiresIn = 900) {
+        const command = new client_s3_1.GetObjectCommand({ Bucket: this.bucket, Key: this.pk(key) });
+        return (0, s3_request_presigner_1.getSignedUrl)(this.s3, command, { expiresIn });
+    }
     async delete(key) {
-        await this.s3.send(new client_s3_1.DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+        await this.s3.send(new client_s3_1.DeleteObjectCommand({ Bucket: this.bucket, Key: this.pk(key) }));
     }
     /**
      * Deletes up to 1000 objects in a single API call.
@@ -64,7 +94,7 @@ class NauStorage {
             return;
         await this.s3.send(new client_s3_1.DeleteObjectsCommand({
             Bucket: this.bucket,
-            Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+            Delete: { Objects: keys.map((key) => ({ Key: this.pk(key) })), Quiet: true },
         }));
     }
     // ---------------------------------------------------------------------------
@@ -77,19 +107,19 @@ class NauStorage {
     async list(prefix, options = {}) {
         const response = await this.s3.send(new client_s3_1.ListObjectsV2Command({
             Bucket: this.bucket,
-            Prefix: prefix,
+            Prefix: this.pk(prefix),
             Delimiter: options.delimiter,
             MaxKeys: options.maxKeys,
             ContinuationToken: options.continuationToken,
         }));
         const objects = (response.Contents ?? []).map((obj) => ({
-            key: obj.Key,
+            key: this.stripPrefix(obj.Key),
             size: obj.Size ?? 0,
             lastModified: obj.LastModified ?? new Date(),
             etag: obj.ETag,
         }));
         const prefixes = (response.CommonPrefixes ?? [])
-            .map((p) => p.Prefix)
+            .map((p) => this.stripPrefix(p.Prefix))
             .filter(Boolean);
         return {
             objects,
@@ -117,7 +147,24 @@ class NauStorage {
     // ---------------------------------------------------------------------------
     /** Returns the public CDN URL for a stored key. No credentials required. */
     cdnUrl(key) {
-        return `${this.publicUrl}/${key}`;
+        return `${this.publicUrl}/${this.pk(key)}`;
+    }
+    /**
+     * Extracts the logical storage key (without env prefix) from a CDN URL
+     * produced by this instance. Returns null if the URL doesn't belong to
+     * this bucket or env prefix.
+     */
+    keyFromCdnUrl(url) {
+        const base = `${this.publicUrl}/${this.envPrefix}`;
+        if (!url.startsWith(base))
+            return null;
+        return url.slice(base.length);
+    }
+    /** Strips the env prefix from a raw S3 key returned by list operations. */
+    stripPrefix(rawKey) {
+        return this.envPrefix && rawKey.startsWith(this.envPrefix)
+            ? rawKey.slice(this.envPrefix.length)
+            : rawKey;
     }
 }
 exports.NauStorage = NauStorage;

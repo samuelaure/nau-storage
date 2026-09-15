@@ -40,6 +40,13 @@ export declare const nauthenticity: {
      * Profile picture. Overwrites in place — no timestamp suffix.
      */
     profilePic: (username: string, ext: string) => string;
+    /**
+     * Profile picture of a collaborator, stored under the context account's folder.
+     * e.g. manualfamiliar/collaborators/profile_somecollab.jpg
+     */
+    collaboratorPic: (contextUsername: string, collaboratorUsername: string, ext: string) => string;
+    /** Thumbnail for a post media item. Co-located with the optimized post. */
+    postThumbnail: (username: string, mediaId: string) => string;
 };
 export declare const nau: {
     /** User media capture (migrated from Telegram Vault or uploaded from mobile). */

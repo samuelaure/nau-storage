@@ -9,6 +9,7 @@ exports.storageEnvSchema = zod_1.z.object({
     R2_SECRET_ACCESS_KEY: zod_1.z.string().min(1),
     R2_BUCKET_NAME: zod_1.z.string().min(1),
     R2_PUBLIC_URL: zod_1.z.string().url(),
+    NODE_ENV: zod_1.z.enum(['development', 'production', 'test']).default('development'),
 });
 /**
  * Reads and validates R2 env vars from process.env.
@@ -30,6 +31,7 @@ function loadStorageConfig() {
         publicUrl: env.R2_PUBLIC_URL.endsWith('/')
             ? env.R2_PUBLIC_URL.slice(0, -1)
             : env.R2_PUBLIC_URL,
+        envPrefix: env.NODE_ENV,
     };
 }
 //# sourceMappingURL=env.js.map

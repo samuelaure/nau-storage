@@ -6,6 +6,11 @@ export declare const storageEnvSchema: z.ZodObject<{
     R2_SECRET_ACCESS_KEY: z.ZodString;
     R2_BUCKET_NAME: z.ZodString;
     R2_PUBLIC_URL: z.ZodString;
+    NODE_ENV: z.ZodDefault<z.ZodEnum<{
+        development: "development";
+        production: "production";
+        test: "test";
+    }>>;
 }, z.core.$strip>;
 export type StorageEnv = z.infer<typeof storageEnvSchema>;
 /**

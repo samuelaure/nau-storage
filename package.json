@@ -4,6 +4,9 @@
   "description": "Centralized Cloudflare R2 storage client for the naŭ Platform",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/samuelaure/nau-storage.git"

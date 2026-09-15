@@ -50,6 +50,13 @@ exports.nauthenticity = {
      * Profile picture. Overwrites in place — no timestamp suffix.
      */
     profilePic: (username, ext) => `nauthenticity/content/${username}/profile.${ext}`,
+    /**
+     * Profile picture of a collaborator, stored under the context account's folder.
+     * e.g. manualfamiliar/collaborators/profile_somecollab.jpg
+     */
+    collaboratorPic: (contextUsername, collaboratorUsername, ext) => `nauthenticity/content/${contextUsername}/collaborators/profile_${collaboratorUsername}.${ext}`,
+    /** Thumbnail for a post media item. Co-located with the optimized post. */
+    postThumbnail: (username, mediaId) => `nauthenticity/content/${username}/posts/${mediaId}_thumb.jpg`,
 };
 // ---------------------------------------------------------------------------
 // 9nau
